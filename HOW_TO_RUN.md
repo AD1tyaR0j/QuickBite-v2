@@ -112,6 +112,72 @@ What you can do:
 
 ---
 
+## 📱 Mobile App (Android & iOS)
+
+QuickBite ships as a native app via **Capacitor** (`frontend/android`, `frontend/ios`).
+The app bundles the UI and talks to the deployed backend at `VITE_API_URL`
+(`frontend/.env.production`, currently `https://quickbite-v2.onrender.com`).
+
+**What the app adds on top of the website**
+- Branded QuickBite icon (adaptive on Android) and splash screen
+- System notifications while the app is in the background: customers hear when an
+  order is accepted / ready, vendors when a new order lands. Tapping one opens that order.
+- Offline banner when the phone loses signal, haptics, native status bar and back button
+
+### Build an installable Android APK
+
+Requirements: **JDK 21** and the **Android SDK** (easiest: install Android Studio).
+
+```bash
+cd frontend
+npm run android:apk
+```
+
+The APK lands at `frontend/android/app/build/outputs/apk/debug/app-debug.apk`.
+Copy it to a phone and open it (allow "Install unknown apps"). Debug builds install
+as **QuickBite (Dev)** next to any release build.
+
+Other commands (run in `frontend/`):
+
+| Command | What it does |
+| :--- | :--- |
+| `npm run android:open` | Build the web app, sync, open in Android Studio |
+| `npm run android:run` | Build and launch on a connected phone / emulator |
+| `npm run android:release` | Signed release `.aab` (Play Store) + `.apk` — needs `android/keystore.properties` |
+| `npm run ios:open` | Build, sync and open in Xcode (macOS only) |
+| `npm run assets:generate` | Regenerate icons + splash from `frontend/assets/` |
+
+> Changed any React code? Re-run one of the commands above — they rebuild the web
+> bundle and copy it into the native project (`cap sync`) before building.
+
+### Point a debug build at your laptop's backend
+
+Debug builds allow plain HTTP, so on the same Wi-Fi you can build with
+`VITE_API_URL=http://<your-laptop-LAN-IP>:3001 npm run android:apk`
+(release builds only allow HTTPS). If the app can't reach the server it shows a
+**Connection Failed** dialog where you can type a different backend URL.
+
+### Release signing (Play Store)
+
+Create a keystore once and keep it safe — every future update must be signed with it:
+
+```bash
+keytool -genkey -v -keystore frontend/android/quickbite-release.jks -alias quickbite -keyalg RSA -keysize 2048 -validity 10000
+```
+
+Then create `frontend/android/keystore.properties` (git-ignored):
+
+```properties
+storeFile=../quickbite-release.jks
+storePassword=your-store-password
+keyAlias=quickbite
+keyPassword=your-key-password
+```
+
+Bump `versionCode` / `versionName` in `frontend/android/app/build.gradle` for each release.
+
+---
+
 ## ⚡ Live Updates
 
 Vendor dashboards and the customer order tracker receive changes instantly over

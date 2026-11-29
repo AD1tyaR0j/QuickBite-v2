@@ -9,7 +9,9 @@
     "install:all": "cd backend && npm install && cd ../frontend && npm install",
     "build:frontend": "cd frontend && npm run build",
     "postinstall": "npm run install:all && npm run build:frontend",
-    "start": "cd backend && node server.js"
+    "start": "cd backend && node server.js",
+    "android:apk": "cd frontend && npm run android:apk",
+    "android:open": "cd frontend && npm run android:open"
   },
   "devDependencies": {
     "concurrently": "^8.2.2"

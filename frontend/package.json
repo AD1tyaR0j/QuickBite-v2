@@ -6,7 +6,14 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "cap:sync": "vite build && cap sync",
+    "android:open": "npm run cap:sync && cap open android",
+    "android:run": "npm run cap:sync && cap run android",
+    "android:apk": "npm run cap:sync && cd android && ./gradlew assembleDebug",
+    "android:release": "npm run cap:sync && cd android && ./gradlew bundleRelease assembleRelease",
+    "ios:open": "npm run cap:sync && cap open ios",
+    "assets:generate": "capacitor-assets generate --android --ios --iconBackgroundColor \"#fc9644\" --iconBackgroundColorDark \"#fc9644\" --splashBackgroundColor \"#fc9644\" --splashBackgroundColorDark \"#fc9644\""
   },
   "dependencies": {
     "@capacitor/android": "^8.3.4",
@@ -15,6 +22,10 @@
     "@capacitor/core": "^8.3.4",
     "@capacitor/haptics": "^8.0.2",
     "@capacitor/ios": "^8.3.4",
+    "@capacitor/keyboard": "^8.0.6",
+    "@capacitor/local-notifications": "^8.3.1",
+    "@capacitor/network": "^8.0.1",
+    "@capacitor/splash-screen": "^8.0.2",
     "@capacitor/status-bar": "^8.0.2",
     "framer-motion": "^11.5.4",
     "react": "^18.3.1",
@@ -22,6 +33,7 @@
     "react-router-dom": "^6.26.2"
   },
   "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
     "@tailwindcss/container-queries": "^0.1.1",
     "@tailwindcss/forms": "^0.5.9",
     "@types/react": "^18.3.5",

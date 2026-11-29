@@ -1,5 +1,25 @@
 {
   "appId": "com.quickbite.app",
   "appName": "QuickBite",
-  "webDir": "dist"
+  "webDir": "dist",
+  "backgroundColor": "#fc9644",
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": false,
+      "launchShowDuration": 3000,
+      "backgroundColor": "#fc9644",
+      "showSpinner": false,
+      "androidScaleType": "CENTER_CROP"
+    },
+    "Keyboard": {
+      "resize": "body",
+      "resizeOnFullScreen": true
+    },
+    "LocalNotifications": {
+      "iconColor": "#f97316"
+    }
+  }
 }

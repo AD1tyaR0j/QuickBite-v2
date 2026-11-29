@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { App as CapApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { API_BASE_URL, IS_NATIVE } from './config.js';
+import NativeShell from './native/NativeShell.jsx';
 
 // Customer screens (landing screens load eagerly; the rest are split into
 // separate chunks so first load stays small)
@@ -165,6 +166,8 @@ function AppContent() {
           ))}
         </AnimatePresence>
       </div>
+
+      <NativeShell />
 
       <Suspense fallback={<RouteFallback />}>
       <Routes>

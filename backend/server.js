@@ -42,8 +42,13 @@ const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
 // Middleware
 // ─────────────────────────────────────────────────────────────
 const corsOrigin = process.env.CORS_ORIGIN || '*';
+// Origins the Capacitor WebView uses inside the Android / iOS apps. Always
+// allowed so the mobile app keeps working if CORS_ORIGIN is narrowed.
+const NATIVE_APP_ORIGINS = ['https://localhost', 'http://localhost', 'capacitor://localhost', 'ionic://localhost'];
 app.use(cors({
-  origin: corsOrigin === '*' ? '*' : corsOrigin.split(','),
+  origin: corsOrigin === '*'
+    ? '*'
+    : [...corsOrigin.split(',').map(o => o.trim()), ...NATIVE_APP_ORIGINS],
   credentials: true
 }));
 app.use(express.json());
