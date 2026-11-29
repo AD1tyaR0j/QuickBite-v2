@@ -2,7 +2,7 @@
   "appId": "com.quickbite.app",
   "appName": "QuickBite",
   "webDir": "dist",
-  "backgroundColor": "#fc9644",
+  "backgroundColor": "#fff7ed",
   "android": {
     "allowMixedContent": false
   },
@@ -10,7 +10,7 @@
     "SplashScreen": {
       "launchAutoHide": false,
       "launchShowDuration": 3000,
-      "backgroundColor": "#fc9644",
+      "backgroundColor": "#fff7ed",
       "showSpinner": false,
       "androidScaleType": "CENTER_CROP"
     },
