@@ -1,5 +1,8 @@
 const db = require('./db');
 
+// Orders that still occupy kitchen capacity
+const QUEUED_STATUSES = ['Pending', 'Preparing'];
+
 // ─────────────────────────────────────────────────────────────
 // HELPER: Batching + Parallel cooking for a list of cart items
 //
@@ -29,16 +32,23 @@ function calcOptimizedPrepTime(cartItems, cookCount) {
 // Also apply batching logic to pending queue orders
 // (replaces linear pendingPrepTime / cookCount)
 // ─────────────────────────────────────────────────────────────
-function calcPendingQueueTime(preparingOrders, cookCount) {
-  // Group by menuItemId to merge same-item orders
+function calcPendingQueueTime(queuedOrders, cookCount) {
+  // Group by menuItemId to merge same-item orders. Uses each order's
+  // stored line items (works for both SQLite and JSON stores — SQLite
+  // rows have no top-level menuItemId column).
   const grouped = {};
-  preparingOrders.forEach(order => {
-    const item = db.getMenuItemById(order.menuItemId);
-    if (!item) return;
-    if (!grouped[item.id]) {
-      grouped[item.id] = { prepTime: item.prepTime, qty: 0 };
-    }
-    grouped[item.id].qty += order.qty || 1;
+  queuedOrders.forEach(order => {
+    const lines = Array.isArray(order.items) && order.items.length > 0
+      ? order.items
+      : (order.menuItemId ? [{ menuItemId: order.menuItemId, qty: order.qty }] : []);
+    lines.forEach(line => {
+      const item = db.getMenuItemById(line.menuItemId);
+      const prepTime = item ? item.prepTime : parseInt(line.prepTime || 0);
+      if (!prepTime) return;
+      const key = line.menuItemId || line.itemName;
+      if (!grouped[key]) grouped[key] = { prepTime, qty: 0 };
+      grouped[key].qty += line.qty || 1;
+    });
   });
 
   const groups = Object.values(grouped);
@@ -73,7 +83,7 @@ function calculateEPT(shopId, menuItemId) {
   const cookCount = Math.max(shop.cookCount, 1);
 
   // ── 1. Pending queue time (batching + parallel) ───────────
-  const preparingOrders = allShopOrders.filter(o => o.status === 'Preparing');
+  const preparingOrders = allShopOrders.filter(o => QUEUED_STATUSES.includes(o.status));
   const pendingQueueTime = calcPendingQueueTime(preparingOrders, cookCount);
 
   // ── 2. Offline load minutes ───────────────────────────────
@@ -145,7 +155,7 @@ function calculateShopEPT(shopId) {
   const allShopOrders = db.getOrdersByShopId(shopId);
 
   // ── Pending queue (batching + parallel) ──────────────────
-  const preparingOrders = allShopOrders.filter(o => o.status === 'Preparing');
+  const preparingOrders = allShopOrders.filter(o => QUEUED_STATUSES.includes(o.status));
   const pendingQueueTime = calcPendingQueueTime(preparingOrders, cookCount);
 
   // ── Offline load ──────────────────────────────────────────
@@ -207,7 +217,7 @@ function calculateCartEPT(shopId, cartItems) {
   const allShopOrders = db.getOrdersByShopId(shopId);
 
   // ── Pending queue (batching + parallel) ──────────────────
-  const preparingOrders = allShopOrders.filter(o => o.status === 'Preparing');
+  const preparingOrders = allShopOrders.filter(o => QUEUED_STATUSES.includes(o.status));
   const pendingQueueTime = calcPendingQueueTime(preparingOrders, cookCount);
 
   // ── Offline load ──────────────────────────────────────────

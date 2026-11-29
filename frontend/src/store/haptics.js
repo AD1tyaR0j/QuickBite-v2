@@ -1,6 +1,7 @@
+import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 
-const isNative = () => !!window.Capacitor;
+const isNative = () => Capacitor.isNativePlatform();
 
 export const haptics = {
   // Light vibration (e.g. simple tap feedback)

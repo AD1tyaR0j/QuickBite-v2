@@ -309,15 +309,22 @@ app.post('/api/orders', (req, res) => {
     orderData = { shopId, menuItemId, qty, ept: eptResult.ept };
   }
 
+  const isVendor = req.user && req.user.role === 'vendor';
+  if (isVendor && req.user.shopId !== shopId) {
+    return res.status(403).json(err('Access denied: You can only add orders for your own shop.'));
+  }
+
   // Bind order to current user if authorized
   if (req.user && req.user.role === 'customer') {
     orderData.userId = req.user.id;
   }
-  
-  orderData.paymentMethod = paymentMethod || 'Cash On Pickup';
+
+  orderData.paymentMethod = paymentMethod || (isVendor ? 'Offline (Counter)' : 'Cash On Pickup');
   orderData.paymentStatus = paymentStatus || 'Pending';
   orderData.transactionId = transactionId || null;
-  orderData.status = 'Pending'; // Starts as pending
+  // Customer orders await vendor acceptance; vendor-logged walk-in orders go straight to the kitchen
+  orderData.status = isVendor ? 'Preparing' : 'Pending';
+  if (isVendor) orderData.prepStartedAt = new Date().toISOString();
 
   const order = db.createOrder(orderData);
   if (!order) return res.status(400).json(err('Failed to create order'));
@@ -357,7 +364,7 @@ app.patch('/api/orders/:id/status', requireAuth, requireRole('vendor'), (req, re
 app.patch('/api/orders/:id/cancel', requireAuth, requireRole('customer'), (req, res) => {
   const order = db.getOrderById(req.params.id);
   if (!order) return res.status(404).json(err('Order not found', 404));
-  if (order.userId && order.userId !== req.user.id) {
+  if (order.userId !== req.user.id) {
     return res.status(403).json(err('Access denied: You can only cancel your own orders.'));
   }
   // Only allow cancellation if order is not already Completed or Ready
@@ -399,7 +406,7 @@ app.patch('/api/orders/cancel-all', requireAuth, requireRole('customer'), (req, 
   for (const id of orderIds) {
     const order = db.getOrderById(id);
     if (order) {
-      if (order.userId && order.userId !== req.user.id) {
+      if (order.userId !== req.user.id) {
         continue;
       }
       if (!['Cancelled', 'Completed', 'Ready', 'Almost Ready'].includes(order.status)) {
@@ -414,23 +421,18 @@ app.patch('/api/orders/cancel-all', requireAuth, requireRole('customer'), (req, 
 });
 
 // GET /api/orders — Retrieve active orders (Customer lists self, Vendor lists shop)
-app.get('/api/orders', (req, res) => {
-  const { shopId } = req.query;
-  
+app.get('/api/orders', requireAuth, (req, res) => {
   let orders;
-  if (shopId) {
-    // If vendor login present, verify they own this shop
-    if (req.user && req.user.role === 'vendor' && req.user.shopId !== shopId) {
+  if (req.user.role === 'vendor') {
+    // Vendors only ever see their own shop's orders
+    const shopId = req.query.shopId || req.user.shopId;
+    if (req.user.shopId !== shopId) {
       return res.status(403).json(err('Access denied: Unauthorized to view orders for this shop.'));
     }
     orders = db.getOrdersByShopId(shopId);
   } else {
-    // Customer profile lists own order history, otherwise fall back to all
-    if (req.user && req.user.role === 'customer') {
-      orders = db.getOrdersByUserId(req.user.id);
-    } else {
-      orders = db.getAllOrders();
-    }
+    // Customers only ever see their own order history
+    orders = db.getOrdersByUserId(req.user.id);
   }
 
   // Enrich orders with shopName

@@ -905,7 +905,8 @@ function getAnalytics(shopId, period) {
     );
   }
 
-  const completedOrders = ordersList.filter(o => o.status === 'Completed' || o.status === 'Ready');
+  // Cancelled orders never generate revenue or kitchen load
+  ordersList = ordersList.filter(o => o.status !== 'Cancelled');
   const totalOrders = ordersList.length;
   const revenue = ordersList.reduce((sum, o) => sum + o.itemPrice, 0);
   
@@ -930,10 +931,13 @@ function getAnalytics(shopId, period) {
   Object.keys(hourCounts).forEach(hr => {
     if (hourCounts[hr] > maxCount) {
       maxCount = hourCounts[hr];
+      const fmt = (h) => {
+        const ampm = h % 24 >= 12 ? 'PM' : 'AM';
+        const disp = h % 12 === 0 ? 12 : h % 12;
+        return `${disp}:00 ${ampm}`;
+      };
       const hNum = parseInt(hr);
-      const ampm = hNum >= 12 ? 'PM' : 'AM';
-      const dispHour = hNum % 12 === 0 ? 12 : hNum % 12;
-      peakHourStr = `${dispHour}:00 ${ampm} - ${dispHour + 1}:00 ${ampm}`;
+      peakHourStr = `${fmt(hNum)} - ${fmt(hNum + 1)}`;
     }
   });
 

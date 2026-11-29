@@ -4,7 +4,7 @@ import { AppProvider, useApp } from './store/AppContext.jsx';
 import { motion, AnimatePresence } from 'framer-motion';
 import { App as CapApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
-import { API_BASE_URL } from './config.js';
+import { API_BASE_URL, IS_NATIVE } from './config.js';
 
 // Customer screens
 import CustomerLayout from './customer/CustomerLayout.jsx';
@@ -89,7 +89,7 @@ function AppContent() {
 
   // Dynamic Status Bar Style & Colors depending on Dark Mode state
   useEffect(() => {
-    if (window.Capacitor) {
+    if (IS_NATIVE) {
       StatusBar.setStyle({
         style: darkMode ? Style.Dark : Style.Light
       }).catch(console.error);
@@ -102,7 +102,7 @@ function AppContent() {
 
   // Handle hardware Android back button
   useEffect(() => {
-    if (window.Capacitor) {
+    if (IS_NATIVE) {
       const backListener = CapApp.addListener('backButton', () => {
         const rootPaths = ['/customer/home', '/login', '/signup', '/vendor/'];
         const currentPath = location.pathname;

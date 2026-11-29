@@ -40,6 +40,11 @@ The project is split into two parts: the Node.js backend (`backend/`) and the Re
    ```
    ✅ Frontend runs on **`http://localhost:5173`**
 
+   The dev server proxies `/api` to your **local** backend (`http://localhost:3001`).
+   To develop against the deployed backend instead, set `VITE_DEV_PROXY_TARGET=https://quickbite-v2.onrender.com` in `frontend/.env`.
+
+> **Tip:** From the repo root, `npm run dev` starts both servers together.
+
 > **PowerShell users:** If `npm` is blocked by execution policy, use `node` directly:
 > ```bash
 > # Backend
@@ -65,9 +70,30 @@ What you can do:
 
 ---
 
+### 🔑 Demo Logins
+
+The database seeds itself on first run (`backend/quickbite.db`; delete it to reset).
+Log in at [http://localhost:5173/login](http://localhost:5173/login).
+
+**Customer:** `aditya@quickbite.com` / `adi@123` (also `smriti@quickbite.com` / `smriti123`)
+
+**Vendors** (use the *Vendor* tab on the login screen):
+
+| Shop | Username | Password |
+| :--- | :--- | :--- |
+| Kitchen Kukkries | `kukkries` | `kukkries123` |
+| Kunj Burger Point | `burgerpoint` | `burger123` |
+| Doctor Dosa | `doctordosa` | `dosa123` |
+| Millennials Cafe | `millennials` | `cafe123` |
+| Momo & Shakes Corner | `momoshakes` | `momo123` |
+| Shree Balaji Cafeteria | `balaji` | `balaji123` |
+| The Kathi Roll Co. | `kathiroll` | `kathi123` |
+
+---
+
 ### 👨‍🍳 Vendor Side (Live Dashboards)
 
-Each cafeteria has its own vendor dashboard. Navigate to the shop you want to manage:
+Each cafeteria has its own vendor dashboard (log in as that shop's vendor first — you're redirected to your own shop automatically):
 
 | Shop | Vendor Dashboard URL |
 | :--- | :--- |
@@ -106,6 +132,7 @@ This reflects how a kitchen shares cook capacity across multiple different dishe
 ```
 EPT = ((pending queue time + offline load) / cooks) + optimized_prep_time
 ```
+The queue includes every order that still occupies the kitchen (**Pending** and **Preparing**), so EPT rises as soon as orders are placed.
 
 ### Edge Case — Empty Queue
 If no orders are pending, EPT defaults to the **minimum prep time from the shop's menu** (never shows 0 mins).

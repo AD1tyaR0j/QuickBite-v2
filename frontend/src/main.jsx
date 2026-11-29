@@ -1,7 +1,8 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
-import { API_BASE_URL } from './config.js';
+import './index.css';
+import { API_BASE_URL, IS_NATIVE } from './config.js';
 // Clean up any cached tunnel or local API URLs if they are outdated, temporary tunnels, or if running in a local desktop browser
 const cachedApiUrl = localStorage.getItem('quickbite-api-base-url');
 if (cachedApiUrl && (
@@ -16,7 +17,7 @@ if (cachedApiUrl && (
   localStorage.removeItem('quickbite-api-base-url');
 }
 
-if (!window.Capacitor && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+if (!IS_NATIVE && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
   localStorage.removeItem('quickbite-api-base-url');
 }
 
@@ -28,7 +29,7 @@ window.fetch = async function (resource, options) {
     const apiBase = localStorage.getItem('quickbite-api-base-url');
     if (apiBase) {
       url = `${apiBase}${resource}`;
-    } else if (window.Capacitor) {
+    } else if (IS_NATIVE) {
       url = `${API_BASE_URL}${resource}`;
     }
   }
