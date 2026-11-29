@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useParams, useLocation, useNavigate } from 'react-router-dom';
 import { AppProvider, useApp } from './store/AppContext.jsx';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -6,26 +6,35 @@ import { App as CapApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { API_BASE_URL, IS_NATIVE } from './config.js';
 
-// Customer screens
+// Customer screens (landing screens load eagerly; the rest are split into
+// separate chunks so first load stays small)
 import CustomerLayout from './customer/CustomerLayout.jsx';
 import Dashboard from './customer/Dashboard.jsx';
-import Menu from './customer/Menu.jsx';
-import OrderConfirmation from './customer/OrderConfirmation.jsx';
-import OrderTracking from './customer/OrderTracking.jsx';
-import CustomerProfile from './customer/CustomerProfile.jsx';
-import CustomerOrderHistory from './customer/CustomerOrderHistory.jsx';
-import AboutQuickBite from './customer/AboutQuickBite.jsx';
+const Menu = lazy(() => import('./customer/Menu.jsx'));
+const OrderConfirmation = lazy(() => import('./customer/OrderConfirmation.jsx'));
+const OrderTracking = lazy(() => import('./customer/OrderTracking.jsx'));
+const CustomerProfile = lazy(() => import('./customer/CustomerProfile.jsx'));
+const CustomerOrderHistory = lazy(() => import('./customer/CustomerOrderHistory.jsx'));
+const AboutQuickBite = lazy(() => import('./customer/AboutQuickBite.jsx'));
 import Login from './customer/Login.jsx';
-import SignUp from './customer/SignUp.jsx';
-import PaymentScreen from './customer/PaymentScreen.jsx';
-import MultiCart from './customer/MultiCart.jsx';
+const SignUp = lazy(() => import('./customer/SignUp.jsx'));
+const PaymentScreen = lazy(() => import('./customer/PaymentScreen.jsx'));
+const MultiCart = lazy(() => import('./customer/MultiCart.jsx'));
 
 // Vendor screens
-import VendorLayout from './vendor/VendorLayout.jsx';
-import LiveDashboard from './vendor/LiveDashboard.jsx';
-import VendorOrders from './vendor/VendorOrders.jsx';
-import MenuManagement from './vendor/MenuManagement.jsx';
-import VendorProfile from './vendor/VendorProfile.jsx';
+const VendorLayout = lazy(() => import('./vendor/VendorLayout.jsx'));
+const LiveDashboard = lazy(() => import('./vendor/LiveDashboard.jsx'));
+const VendorOrders = lazy(() => import('./vendor/VendorOrders.jsx'));
+const MenuManagement = lazy(() => import('./vendor/MenuManagement.jsx'));
+const VendorProfile = lazy(() => import('./vendor/VendorProfile.jsx'));
+
+function RouteFallback() {
+  return (
+    <div className="min-h-screen bg-surface dark:bg-dark-bg flex items-center justify-center">
+      <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+    </div>
+  );
+}
 
 // Customer Protected Route Wrapper
 function CustomerProtectedRoute({ children }) {
@@ -157,6 +166,7 @@ function AppContent() {
         </AnimatePresence>
       </div>
 
+      <Suspense fallback={<RouteFallback />}>
       <Routes>
         {/* Auth Routes */}
         <Route path="/login" element={<Login />} />
@@ -231,6 +241,7 @@ function AppContent() {
         {/* Fallback */}
         <Route path="*" element={<Navigate to="/customer/home" replace />} />
       </Routes>
+      </Suspense>
 
       {/* ── Universal Connection Error Dialog ───────────────── */}
       <AnimatePresence>

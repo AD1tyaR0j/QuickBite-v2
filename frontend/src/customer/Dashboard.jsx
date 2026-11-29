@@ -115,6 +115,8 @@ export default function Dashboard() {
       return matchesSearch && matchesTag;
     })
     .sort((a, b) => {
+      // Open shops always come before closed ones
+      if (a.isOpen !== b.isOpen) return a.isOpen ? -1 : 1;
       if (sortBy === 'ept') return a.ept - b.ept;
       if (sortBy === 'rating') return b.rating - a.rating;
       return 0; // Keep default seed order
@@ -423,7 +425,7 @@ export default function Dashboard() {
                   whileHover={{ y: -4, scale: 1.02, boxShadow: "0 10px 25px -5px rgba(249, 115, 22, 0.1), 0 8px 10px -6px rgba(249, 115, 22, 0.1)" }}
                   whileTap={{ scale: 0.98 }}
                   transition={{ type: "spring", stiffness: 300, damping: 20 }}
-                  className="bg-white dark:bg-[#1a2542] p-4 rounded-2xl flex items-center gap-4 cursor-pointer shadow-sm border border-slate-100 dark:border-[#2e4374]/40 group"
+                  className={`bg-white dark:bg-[#1a2542] p-4 rounded-2xl flex items-center gap-4 cursor-pointer shadow-sm border border-slate-100 dark:border-[#2e4374]/40 group ${shop.isOpen === false ? 'opacity-60 grayscale-[60%]' : ''}`}
                 >
                   <div className="w-16 h-16 rounded-xl overflow-hidden flex-shrink-0 relative">
                     <img src={shop.imageUrl} alt={shop.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
@@ -442,9 +444,15 @@ export default function Dashboard() {
                         <span className="material-symbols-outlined text-[14px]">schedule</span>
                         <span>{shop.ept} mins wait</span>
                       </div>
-                      <div className={`px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border ${crowdBgs[shop.crowdLevel]}`}>
-                        {shop.crowdLevel} Load
-                      </div>
+                      {shop.isOpen === false ? (
+                        <div className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border bg-red-50 text-red-700 border-red-200 dark:bg-red-950/20 dark:text-red-300 dark:border-red-900/40">
+                          Closed
+                        </div>
+                      ) : (
+                        <div className={`px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border ${crowdBgs[shop.crowdLevel]}`}>
+                          {shop.crowdLevel} Load
+                        </div>
+                      )}
                     </div>
                   </div>
                 </motion.div>

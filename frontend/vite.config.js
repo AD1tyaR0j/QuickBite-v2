@@ -9,6 +9,17 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react()],
+    build: {
+      rollupOptions: {
+        output: {
+          // Long-lived vendor chunks: these rarely change between deploys
+          manualChunks: {
+            react: ['react', 'react-dom', 'react-router-dom'],
+            motion: ['framer-motion'],
+          },
+        },
+      },
+    },
     server: {
       port: 5173,
       host: true,

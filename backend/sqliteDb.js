@@ -8,7 +8,8 @@ const path = require('path');
 const fs = require('fs');
 const bcrypt = require('bcryptjs');
 
-const dbPath = path.resolve(__dirname, 'quickbite.db');
+// QUICKBITE_DB_PATH lets tests (or deployments with a persistent disk) choose the file
+const dbPath = process.env.QUICKBITE_DB_PATH || path.resolve(__dirname, 'quickbite.db');
 let db;
 
 try {

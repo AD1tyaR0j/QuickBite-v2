@@ -112,6 +112,28 @@ What you can do:
 
 ---
 
+## ⚡ Live Updates
+
+Vendor dashboards and the customer order tracker receive changes instantly over
+**Server-Sent Events** (`GET /api/events?token=<jwt>`): new orders pop up on the
+vendor's screen and status changes reach the customer's tracker without a refresh.
+A slow background poll remains as a fallback if the stream drops.
+
+Vendors can mark the shop **Closed** (Settings) or an item **Sold out** (Menu tab);
+customers see this immediately and the API refuses those orders.
+
+## 🧪 Running Tests
+
+```bash
+cd backend
+npm test
+```
+
+The suite runs against a throwaway database and covers EPT, order validation,
+access control, password reset, login rate limiting, and live events.
+
+---
+
 ## 🧠 3. How the EPT Algorithm Works
 
 The Smart EPT (Estimated Prep Time) uses a **batching + capacity-aware parallel** model:
@@ -166,5 +188,9 @@ Place an order as a customer and watch it instantly appear on the vendor dashboa
 | DELETE | `/api/menu/:id` | Delete menu item |
 | POST | `/api/offline-load` | Log offline/walk-in orders |
 | GET | `/api/offline-load/:shopId` | Active offline loads |
+| GET | `/api/events?token=` | Live order events (SSE) |
 | GET | `/api/ept` | Compute EPT for a single item |
 | POST | `/api/ept-cart` | Compute EPT for a full cart |
+
+> **Production:** the server refuses to start with `NODE_ENV=production` unless `JWT_SECRET` is set.
+> Login and password-reset endpoints allow 10 attempts per 15 minutes per account and IP.

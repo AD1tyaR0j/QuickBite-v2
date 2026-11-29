@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useApp } from '../store/AppContext.jsx';
+import { useLiveOrders } from '../store/useLiveOrders.js';
 import { motion, AnimatePresence } from 'framer-motion';
 
 export default function OrderTracking() {
   const { orderId } = useParams();
   const navigate = useNavigate();
-  const { activeOrder, setActiveOrder, addToast, addNotification, fetchApi } = useApp();
+  const { activeOrder, setActiveOrder, addToast, addNotification, fetchApi, token } = useApp();
 
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -134,10 +135,10 @@ export default function OrderTracking() {
 
     fetchOrder(selectedOrderId).then(() => setLoading(false));
 
-    // Poll every 5 seconds for fast response
+    // Live events push status changes instantly; poll slowly as a safety net
     pollRef.current = setInterval(() => {
       fetchOrder(selectedOrderId);
-    }, 5000);
+    }, 15000);
 
     const handleVisibility = () => {
       isHidden.current = document.hidden;
@@ -150,6 +151,11 @@ export default function OrderTracking() {
       document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [selectedOrderId, fetchOrder]);
+
+  // Instant status updates pushed from the kitchen
+  useLiveOrders(token, (event) => {
+    if (event.orderId === selectedOrderId) fetchOrder(selectedOrderId);
+  });
 
   useEffect(() => {
     const fetchActiveOrders = async () => {

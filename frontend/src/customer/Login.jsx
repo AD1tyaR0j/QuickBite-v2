@@ -19,6 +19,7 @@ export default function Login() {
   // Forgot password states
   const [showForgotModal, setShowForgotModal] = useState(false);
   const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotPhone, setForgotPhone] = useState('');
   const [forgotNewPassword, setForgotNewPassword] = useState('');
   const [forgotConfirmPassword, setForgotConfirmPassword] = useState('');
   const [forgotLoading, setForgotLoading] = useState(false);
@@ -83,13 +84,14 @@ export default function Login() {
       const res = await fetch('/api/auth/forgot-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: forgotEmail, newPassword: forgotNewPassword })
+        body: JSON.stringify({ email: forgotEmail, phone: forgotPhone, newPassword: forgotNewPassword })
       });
       const json = await res.json();
       if (json.success) {
         addToast('Success', 'Password has been reset successfully. Please log in.', 'success');
         setShowForgotModal(false);
         setForgotEmail('');
+        setForgotPhone('');
         setForgotNewPassword('');
         setForgotConfirmPassword('');
       } else {
@@ -290,6 +292,18 @@ export default function Login() {
                   onChange={(e) => setForgotEmail(e.target.value)}
                   className="w-full bg-slate-50 dark:bg-[#0D0D1A] border-none rounded-xl px-4 py-3 text-sm dark:text-white focus:ring-2 focus:ring-primary/50"
                   placeholder="alex@quickbite.com"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1">Registered Phone Number</label>
+                <input
+                  type="tel"
+                  required
+                  inputMode="numeric"
+                  value={forgotPhone}
+                  onChange={(e) => setForgotPhone(e.target.value)}
+                  className="w-full bg-slate-50 dark:bg-[#0D0D1A] border-none rounded-xl px-4 py-3 text-sm dark:text-white focus:ring-2 focus:ring-primary/50"
+                  placeholder="10-digit number used at sign-up"
                 />
               </div>
               <div>

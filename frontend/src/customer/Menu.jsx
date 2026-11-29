@@ -183,11 +183,31 @@ export default function Menu() {
   const featuredItem = menuItems.find(m => m.isFeatured);
   const regularItems = menuItems.filter(m => !m.isFeatured);
 
+  const isClosed = shop?.isOpen === false;
+
+  const canOrder = (item) => {
+    if (isClosed) {
+      addToast('Shop Closed', `${shop.name} isn't taking orders right now.`, 'error');
+      return false;
+    }
+    if (item.isAvailable === false) {
+      addToast('Sold Out', `${item.name} is sold out right now.`, 'error');
+      return false;
+    }
+    return true;
+  };
+
   const handleAdd = (item) => {
+    if (!canOrder(item)) return;
     addToCart(shopId, item, 1);
   };
 
   const handleIncrement = (item, currentQty) => {
+    if (!canOrder(item)) return;
+    if (currentQty >= 20) {
+      addToast('Limit Reached', 'You can order up to 20 of one item.', 'info');
+      return;
+    }
     setCartItemQty(shopId, item, currentQty + 1);
   };
 
@@ -341,6 +361,16 @@ export default function Menu() {
               </div>
             </div>
 
+            {isClosed && (
+              <div className="flex items-center gap-3 bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/40 text-red-700 dark:text-red-300 rounded-2xl p-4">
+                <span className="material-symbols-outlined">storefront</span>
+                <div>
+                  <p className="text-sm font-black font-headline">Closed right now</p>
+                  <p className="text-xs font-medium opacity-80">You can browse the menu, but ordering is paused until the shop reopens.</p>
+                </div>
+              </div>
+            )}
+
             {/* TAB CONTAINER */}
             <div className="flex bg-slate-100 dark:bg-[#0D0D1A] p-1.5 rounded-2xl">
               <button
@@ -378,9 +408,10 @@ export default function Menu() {
                       <p className="text-xl font-black text-primary">₹{featuredItem.price}</p>
                       <button
                         onClick={() => handleAdd(featuredItem)}
-                        className="bg-primary-gradient text-slate-900 text-xs font-black px-4 py-2 rounded-xl shadow-md active:scale-95 transition-all flex items-center gap-1.5"
+                        disabled={isClosed || featuredItem.isAvailable === false}
+                        className="disabled:opacity-40 disabled:grayscale disabled:cursor-not-allowed bg-primary-gradient text-slate-900 text-xs font-black px-4 py-2 rounded-xl shadow-md active:scale-95 transition-all flex items-center gap-1.5"
                       >
-                        Add to Cart
+                        {featuredItem.isAvailable === false ? 'Sold Out' : 'Add to Cart'}
                         <span className="material-symbols-outlined text-[14px]">shopping_cart</span>
                       </button>
                     </div>
@@ -412,7 +443,7 @@ export default function Menu() {
                         <motion.div
                           variants={itemVariants}
                           key={item.id}
-                          className="py-4 flex justify-between items-center gap-4"
+                          className={`py-4 flex justify-between items-center gap-4 ${item.isAvailable === false ? 'opacity-50' : ''}`}
                         >
                           <div className="flex items-center gap-3 flex-1 min-w-0">
                             <motion.div
@@ -435,7 +466,11 @@ export default function Menu() {
                           </div>
 
                           {/* Cart Add / Qty modifier */}
-                          {qty > 0 ? (
+                          {item.isAvailable === false || isClosed ? (
+                            <span className="px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-zinc-500 flex-shrink-0">
+                              {item.isAvailable === false ? 'Sold out' : 'Closed'}
+                            </span>
+                          ) : qty > 0 ? (
                             <div className="flex items-center bg-primary/10 rounded-full px-1.5 py-0.5 gap-1 flex-shrink-0">
                               <motion.button
                                 whileTap={{ scale: 0.8 }}

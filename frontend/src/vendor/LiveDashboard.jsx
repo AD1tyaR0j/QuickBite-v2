@@ -2,13 +2,15 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import { getFoodImage } from '../foodImageMap.js';
 import { useApp } from '../store/AppContext.jsx';
+import { useLiveOrders } from '../store/useLiveOrders.js';
+import { haptics } from '../store/haptics.js';
 
 // ── Vendor Live Dashboard ─────────────────────────────────────
 // Route: /vendor/:shopId/live
 // Shows: Active orders (Preparing + Ready), Add Offline Order form, stats
 export default function LiveDashboard() {
   const { shopId } = useParams();
-  const { fetchApi } = useApp();
+  const { fetchApi, token } = useApp();
   const [orders, setOrders] = useState([]);
   const [shop, setShop] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -55,9 +57,22 @@ export default function LiveDashboard() {
 
   useEffect(() => {
     fetchOrders();
-    const interval = setInterval(fetchOrders, 10000);
+    // Live events do the heavy lifting; this slow poll is only a safety net
+    const interval = setInterval(fetchOrders, 30000);
     return () => clearInterval(interval);
   }, [fetchOrders]);
+
+  // Push updates: new customer orders appear instantly
+  useLiveOrders(token, (event) => {
+    if (event.shopId !== shopId) return;
+    fetchOrders();
+    if (event.type === 'order.created' && event.status === 'Pending') {
+      showToast(`New order ${event.displayId} — ${event.itemName}`);
+      haptics.success();
+    } else if (event.type === 'order.updated' && event.status === 'Cancelled') {
+      showToast(`Order ${event.displayId} was cancelled by the customer`);
+    }
+  });
 
   const showToast = (msg) => {
     setToast(msg);

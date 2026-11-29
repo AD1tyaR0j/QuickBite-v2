@@ -28,6 +28,7 @@ export default function PaymentScreen() {
 
   // Processing States
   const [paymentStatus, setPaymentStatus] = useState('editing'); // 'editing' | 'processing' | 'success' | 'failed'
+  const [failureReason, setFailureReason] = useState('');
   const [processingStep, setProcessingStep] = useState(0);
   const [txnId, setTxnId] = useState('');
   const [placedOrder, setPlacedOrder] = useState(null);
@@ -304,6 +305,8 @@ export default function PaymentScreen() {
             successCount++;
             ordersPlacedList.push(json.data);
             clearCart(sId);
+          } else if (json.error) {
+            setFailureReason(json.error);
           }
         }
 
@@ -359,10 +362,12 @@ export default function PaymentScreen() {
         // Reset prep time left when order placed
         setPrepTimeLeft(ept);
       } else {
+        setFailureReason(json.error || '');
         setPaymentStatus('failed');
       }
     } catch (e) {
       console.error(e);
+      setFailureReason('');
       setPaymentStatus('failed');
     }
   };
@@ -754,7 +759,7 @@ export default function PaymentScreen() {
             <div>
               <h3 className="font-headline text-2xl font-black text-red-600">Order Placement Failed</h3>
               <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-2">
-                We couldn't connect to the cafeteria database. Please try again.
+                {failureReason || "We couldn't reach the cafeteria. Please check your connection and try again."}
               </p>
             </div>
             <button

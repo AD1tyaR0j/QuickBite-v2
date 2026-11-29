@@ -20,10 +20,21 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('./db');
 const { calculateEPT, calculateShopEPT, calculateCartEPT } = require('./ept');
+const realtime = require('./realtime');
+const { rateLimit } = require('./rateLimit');
 
 const app = express();
+// Render (and most PaaS hosts) sit behind one proxy hop; needed for a correct req.ip
+app.set('trust proxy', 1);
 const PORT = process.env.PORT || 3001;
-const JWT_SECRET = process.env.JWT_SECRET || 'quickbite-super-secret-key-college-cafeteria';
+const DEFAULT_JWT_SECRET = 'quickbite-super-secret-key-college-cafeteria';
+const JWT_SECRET = process.env.JWT_SECRET || DEFAULT_JWT_SECRET;
+if (process.env.NODE_ENV === 'production' && JWT_SECRET === DEFAULT_JWT_SECRET) {
+  // Anyone who has read this repo could forge login tokens with the default secret.
+  console.error('[CRITICAL] JWT_SECRET must be set to a long random value in production.');
+  process.exit(1);
+}
+const MAX_ITEM_QTY = 20;
 const BACKEND_URL = process.env.BACKEND_URL || `http://localhost:${PORT}`;
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
 
@@ -88,6 +99,17 @@ function requireRole(role) {
 
 app.use(authenticateToken);
 
+// GET /api/events?token=<jwt> — live order events (Server-Sent Events).
+// EventSource can't send headers, so the token comes in the query string.
+app.get('/api/events', (req, res) => {
+  const token = req.query.token;
+  if (!token) return res.status(401).json(err('Authentication required.'));
+  jwt.verify(token, JWT_SECRET, (verifyErr, decoded) => {
+    if (verifyErr) return res.status(401).json(err('Session expired. Please log in again.'));
+    realtime.subscribe(req, res, decoded);
+  });
+});
+
 // ─────────────────────────────────────────────────────────────
 // AUTHENTICATION ENDPOINTS
 // ─────────────────────────────────────────────────────────────
@@ -115,7 +137,9 @@ app.post('/api/auth/register', (req, res) => {
 });
 
 // POST /api/auth/login — Login customer
-app.post('/api/auth/login', (req, res) => {
+const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, keyBy: req => `${req.ip}:${(req.body.email || req.body.username || '').toLowerCase()}` });
+
+app.post('/api/auth/login', loginLimiter, (req, res) => {
   const { email, password } = req.body;
   if (!email || !password) {
     return res.status(400).json(err('Email and password are required.'));
@@ -132,15 +156,21 @@ app.post('/api/auth/login', (req, res) => {
 });
 
 // POST /api/auth/forgot-password — Forgot password UI handler
-app.post('/api/auth/forgot-password', (req, res) => {
-  const { email, newPassword } = req.body;
-  if (!email || !newPassword) {
-    return res.status(400).json(err('Email and new password are required.'));
+app.post('/api/auth/forgot-password', loginLimiter, (req, res) => {
+  const { email, phone, newPassword } = req.body;
+  if (!email || !phone || !newPassword) {
+    return res.status(400).json(err('Email, registered phone number and new password are required.'));
+  }
+  if (String(newPassword).length < 6) {
+    return res.status(400).json(err('Password must be at least 6 characters.'));
   }
 
+  // Require the phone number on file as a second factor, and return the same
+  // error either way so the endpoint can't be used to discover accounts.
+  const digits = (v) => String(v || '').replace(/\D/g, '').slice(-10);
   const user = db.getUserByEmail(email);
-  if (!user) {
-    return res.status(404).json(err('No account associated with this email address.'));
+  if (!user || digits(user.phone) !== digits(phone)) {
+    return res.status(400).json(err('Email and phone number do not match our records.'));
   }
 
   const passwordHash = bcrypt.hashSync(newPassword, 8);
@@ -149,7 +179,7 @@ app.post('/api/auth/forgot-password', (req, res) => {
 });
 
 // POST /api/auth/vendor-login — Login vendor
-app.post('/api/auth/vendor-login', (req, res) => {
+app.post('/api/auth/vendor-login', loginLimiter, (req, res) => {
   const { username, password } = req.body;
   if (!username || !password) {
     return res.status(400).json(err('Username and password are required.'));
@@ -295,6 +325,32 @@ app.post('/api/orders', (req, res) => {
     return res.status(400).json(err('shopId is required'));
   }
 
+  const shop = db.getShopById(shopId);
+  if (!shop) return res.status(404).json(err('Shop not found', 404));
+  const isVendorRequest = req.user && req.user.role === 'vendor';
+  if (!shop.isOpen && !isVendorRequest) {
+    return res.status(409).json(err(`${shop.name} is closed right now. Please try again later.`));
+  }
+
+  // Validate every line against the shop's real menu. Prices always come from
+  // the database (see db.createOrder), never from the client.
+  const requested = Array.isArray(items) && items.length > 0
+    ? items
+    : (menuItemId ? [{ menuItemId, qty }] : []);
+  for (const line of requested) {
+    const item = db.getMenuItemById(line.menuItemId);
+    if (!item || item.shopId !== shopId) {
+      return res.status(400).json(err('One or more items are not on this shop\'s menu.'));
+    }
+    if (!item.isAvailable) {
+      return res.status(409).json(err(`${item.name} is sold out right now.`));
+    }
+    const lineQty = Number(line.qty === undefined ? 1 : line.qty);
+    if (!Number.isInteger(lineQty) || lineQty < 1 || lineQty > MAX_ITEM_QTY) {
+      return res.status(400).json(err(`Quantity must be between 1 and ${MAX_ITEM_QTY}.`));
+    }
+  }
+
   let eptResult;
   let orderData;
 
@@ -328,6 +384,7 @@ app.post('/api/orders', (req, res) => {
 
   const order = db.createOrder(orderData);
   if (!order) return res.status(400).json(err('Failed to create order'));
+  realtime.publishOrder('order.created', order);
 
   res.status(201).json(ok({ ...order, crowdLevel: eptResult.crowdLevel }));
 });
@@ -357,6 +414,7 @@ app.patch('/api/orders/:id/status', requireAuth, requireRole('vendor'), (req, re
   }
 
   const order = db.updateOrderStatus(req.params.id, status);
+  realtime.publishOrder('order.updated', order);
   res.json(ok(order));
 });
 
@@ -373,6 +431,7 @@ app.patch('/api/orders/:id/cancel', requireAuth, requireRole('customer'), (req, 
     return res.status(400).json(err('Cannot cancel an order that is already in progress or completed.'));
   }
   const cancelledOrder = db.updateOrderStatus(req.params.id, 'Cancelled');
+  realtime.publishOrder('order.updated', cancelledOrder);
 
   // Proactive duplicate cleanup:
   try {
@@ -383,7 +442,7 @@ app.patch('/api/orders/:id/cancel', requireAuth, requireRole('customer'), (req, 
         const oTime = new Date(o.createdAt).getTime();
         if (Math.abs(cancelTime - oTime) < 5000) {
           if (!['Cancelled', 'Completed', 'Ready', 'Almost Ready'].includes(o.status)) {
-            db.updateOrderStatus(o.id, 'Cancelled');
+            realtime.publishOrder('order.updated', db.updateOrderStatus(o.id, 'Cancelled'));
           }
         }
       }
@@ -412,6 +471,7 @@ app.patch('/api/orders/cancel-all', requireAuth, requireRole('customer'), (req, 
       if (!['Cancelled', 'Completed', 'Ready', 'Almost Ready'].includes(order.status)) {
         const cancelled = db.updateOrderStatus(id, 'Cancelled');
         if (cancelled) {
+          realtime.publishOrder('order.updated', cancelled);
           updatedOrders.push(cancelled);
         }
       }
@@ -644,7 +704,7 @@ app.use((err, req, res, next) => {
 // ─────────────────────────────────────────────────────────────
 // Start Server
 // ─────────────────────────────────────────────────────────────
-app.listen(PORT, () => {
+if (require.main === module) app.listen(PORT, () => {
   console.log(`\n🚀 QuickBite API running in [${process.env.NODE_ENV || 'development'}] mode`);
   console.log(`🍔 Server listening on ${BACKEND_URL}`);
   console.log(`   Health API:  ${BACKEND_URL}/api/health`);
