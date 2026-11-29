@@ -192,6 +192,12 @@ export default function CustomerOrderHistory() {
                           <span className="material-symbols-outlined text-[12px]">content_copy</span>
                         </button>
                       </div>
+                      {order.shopName && (
+                        <p className="text-sm font-headline font-black text-on-surface dark:text-dark-text mt-0.5 flex items-center gap-1">
+                          <span className="material-symbols-outlined text-[15px] text-orange-500">storefront</span>
+                          {order.shopName}
+                        </p>
+                      )}
                       <p className="text-[11px] text-on-surface-variant mt-0.5">
                         {formatDateTime(order.createdAt)}
                       </p>

@@ -1,11 +1,12 @@
 import React, { useEffect, useState, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useParams, useLocation, useNavigate } from 'react-router-dom';
 import { AppProvider, useApp } from './store/AppContext.jsx';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import { App as CapApp } from '@capacitor/app';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { API_BASE_URL, IS_NATIVE } from './config.js';
 import NativeShell from './native/NativeShell.jsx';
+const AIAssistant = lazy(() => import('./ai/AIAssistant.jsx'));
 
 // Customer screens (landing screens load eagerly; the rest are split into
 // separate chunks so first load stays small)
@@ -168,6 +169,9 @@ function AppContent() {
       </div>
 
       <NativeShell />
+      <Suspense fallback={null}>
+        <AIAssistant />
+      </Suspense>
 
       <Suspense fallback={<RouteFallback />}>
       <Routes>
@@ -314,11 +318,13 @@ function AppContent() {
 
 export default function App() {
   return (
+    <MotionConfig reducedMotion="user">
     <AppProvider>
       <BrowserRouter>
         <AppContent />
       </BrowserRouter>
     </AppProvider>
+    </MotionConfig>
   );
 }
 

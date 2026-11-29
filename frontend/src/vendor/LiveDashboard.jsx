@@ -4,6 +4,10 @@ import { getFoodImage } from '../foodImageMap.js';
 import { useApp } from '../store/AppContext.jsx';
 import { useLiveOrders } from '../store/useLiveOrders.js';
 import { haptics } from '../store/haptics.js';
+import { motion } from 'framer-motion';
+import VendorInsights from '../ai/VendorInsights.jsx';
+import { kitchenAlertsEnabled, playChime } from '../store/kitchenAlerts.js';
+import { AnimatedNumber, listVariants, itemVariants } from '../ui/motion.jsx';
 
 // ── Vendor Live Dashboard ─────────────────────────────────────
 // Route: /vendor/:shopId/live
@@ -68,7 +72,10 @@ export default function LiveDashboard() {
     fetchOrders();
     if (event.type === 'order.created' && event.status === 'Pending') {
       showToast(`New order ${event.displayId} — ${event.itemName}`);
-      haptics.success();
+      if (kitchenAlertsEnabled()) {
+        playChime();
+        haptics.success();
+      }
     } else if (event.type === 'order.updated' && event.status === 'Cancelled') {
       showToast(`Order ${event.displayId} was cancelled by the customer`);
     }
@@ -230,19 +237,21 @@ export default function LiveDashboard() {
         </header>
 
         {/* ── Stats Row ────────────────────────────────────── */}
-        <div className="grid grid-cols-2 gap-4 mb-8">
+        <motion.div variants={listVariants} initial="hidden" animate="show" className="grid grid-cols-2 gap-4 mb-8">
           {[
             { label: 'In Progress', value: preparingCount, color: '' },
             { label: 'Ready to Pick', value: readyOrders.length, color: 'text-tertiary' },
             { label: 'Completed', value: completedToday, color: '' },
             { label: 'Total Orders', value: orders.length, color: '' },
           ].map(stat => (
-            <div key={stat.label} className="bg-surface-container-low dark:bg-dark-surface p-4 rounded-xl flex flex-col gap-1">
+            <motion.div variants={itemVariants} whileHover={{ y: -2 }} key={stat.label} className="bg-surface-container-low dark:bg-dark-surface p-4 rounded-xl flex flex-col gap-1">
               <span className="text-on-surface-variant text-xs font-semibold uppercase tracking-wider">{stat.label}</span>
-              <span className={`text-2xl font-headline font-bold ${stat.color}`}>{stat.value}</span>
-            </div>
+              <AnimatedNumber value={stat.value} className={`text-2xl font-headline font-bold ${stat.color}`} />
+            </motion.div>
           ))}
-        </div>
+        </motion.div>
+
+        <VendorInsights shopId={shopId} />
 
         {loading && (
           <div className="flex items-center justify-center py-20">

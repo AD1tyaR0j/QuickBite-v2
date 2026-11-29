@@ -22,6 +22,7 @@ const db = require('./db');
 const { calculateEPT, calculateShopEPT, calculateCartEPT } = require('./ept');
 const realtime = require('./realtime');
 const { rateLimit } = require('./rateLimit');
+const ai = require('./ai');
 
 const app = express();
 // Render (and most PaaS hosts) sit behind one proxy hop; needed for a correct req.ip
@@ -543,7 +544,16 @@ app.put('/api/menu/:id', requireAuth, requireRole('vendor'), (req, res) => {
     return res.status(403).json(err('Access denied: Unauthorized to manage menu for this shop.'));
   }
 
-  const updates = req.body;
+  // Only these fields are editable, and they get the same checks as on create
+  const allowed = ['name', 'price', 'prepTime', 'imageUrl', 'isFeatured', 'isAvailable'];
+  const updates = Object.fromEntries(Object.entries(req.body).filter(([k]) => allowed.includes(k)));
+  if (updates.name !== undefined && (typeof updates.name !== 'string' || updates.name.trim().length < 2 || updates.name.length > 60)) {
+    return res.status(400).json(err('name must be 2-60 characters'));
+  }
+  if (updates.price !== undefined && !(Number(updates.price) > 0)) return res.status(400).json(err('price must be > 0'));
+  if (updates.prepTime !== undefined && !(Number(updates.prepTime) >= 1 && Number(updates.prepTime) <= 120)) {
+    return res.status(400).json(err('prepTime must be 1-120 minutes'));
+  }
   const item = db.updateMenuItem(req.params.id, updates);
   res.json(ok(item));
 });
@@ -637,6 +647,44 @@ app.get('/api/analytics', requireAuth, requireRole('vendor'), (req, res) => {
 
   const analytics = db.getAnalytics(shopId, period);
   res.json(ok(analytics));
+});
+
+// ─────────────────────────────────────────────────────────────
+// AI ENDPOINTS (QuickBite AI assistant + vendor insights)
+// ─────────────────────────────────────────────────────────────
+// Each AI reply can cost money, so keep a per-user/IP budget
+const aiLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 30,
+  keyBy: req => (req.user ? `${req.user.role}:${req.user.id}` : req.ip),
+});
+
+// GET /api/ai/status — lets the app show whether the full AI is on
+app.get('/api/ai/status', (req, res) => {
+  res.json(ok({ mode: ai.AI_ENABLED ? 'ai' : 'basic' }));
+});
+
+// POST /api/ai/chat — { messages: [{ role: 'user'|'assistant', content }] }
+app.post('/api/ai/chat', aiLimiter, async (req, res, next) => {
+  try {
+    const result = await ai.chat(req.body.messages, req.user);
+    res.json(ok(result));
+  } catch (e) {
+    next(e);
+  }
+});
+
+// GET /api/ai/vendor-insights?shopId=X — AI tips for the vendor's own shop
+app.get('/api/ai/vendor-insights', requireAuth, requireRole('vendor'), aiLimiter, async (req, res, next) => {
+  const shopId = req.query.shopId || req.user.shopId;
+  if (shopId !== req.user.shopId) {
+    return res.status(403).json(err('Access denied: You can only view insights for your own shop.'));
+  }
+  try {
+    res.json(ok(await ai.vendorInsights(shopId)));
+  } catch (e) {
+    next(e);
+  }
 });
 
 // ─────────────────────────────────────────────────────────────

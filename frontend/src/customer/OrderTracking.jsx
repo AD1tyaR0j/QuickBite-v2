@@ -3,6 +3,8 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useApp } from '../store/AppContext.jsx';
 import { useLiveOrders } from '../store/useLiveOrders.js';
 import { motion, AnimatePresence } from 'framer-motion';
+import { ConfettiBurst } from '../ui/motion.jsx';
+import { haptics } from '../store/haptics.js';
 
 export default function OrderTracking() {
   const { orderId } = useParams();
@@ -13,6 +15,7 @@ export default function OrderTracking() {
   const [loading, setLoading] = useState(true);
   const [timeLeft, setTimeLeft] = useState(0); // seconds
   const [currentStep, setCurrentStep] = useState(0);
+  const [celebrate, setCelebrate] = useState(0);
 
   // Review states
   const [ratingShop, setRatingShop] = useState(5);
@@ -90,6 +93,10 @@ export default function OrderTracking() {
           const alertMsg = `Your order is now: ${json.data.status}!`;
           addToast('Order Update', alertMsg, 'info');
           addNotification('Order Status Update', `Order ${json.data.displayId} status changed to ${json.data.status}.`, 'info');
+        }
+        if (lastStatusRef.current && lastStatusRef.current !== 'Ready' && json.data.status === 'Ready') {
+          setCelebrate(Date.now());
+          haptics.success();
         }
         lastStatusRef.current = json.data.status;
 
@@ -286,6 +293,7 @@ export default function OrderTracking() {
       transition={{ duration: 0.3 }}
       className="min-h-screen bg-slate-50 dark:bg-[#0D0D1A] font-body text-on-background flex justify-center"
     >
+      <ConfettiBurst trigger={celebrate} />
       <div className="w-full max-w-5xl bg-white dark:bg-[#16213E] min-h-screen shadow-2xl relative flex flex-col pb-28">
         
         {/* HEADER */}

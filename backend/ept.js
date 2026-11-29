@@ -257,8 +257,11 @@ function calculateCartEPT(shopId, cartItems) {
   }
 
   let ept = Math.round(rawEpt);
-  // Minimum is the optimized prep time (never show less than what the kitchen needs)
-  if (ept < Math.round(optimizedPrepTime)) ept = Math.round(optimizedPrepTime);
+  // Never promise less than the kitchen physically needs: the optimized cart
+  // time, and at least the slowest single dish (one dish can't be split
+  // across cooks, so dividing by cookCount alone can under-estimate)
+  const slowestDish = Math.max(...resolvedItems.map(({ prepTime }) => prepTime));
+  ept = Math.max(ept, Math.round(optimizedPrepTime), slowestDish);
   if (ept > 90) ept = 90;
 
   const queueDepth = allShopOrders.filter(

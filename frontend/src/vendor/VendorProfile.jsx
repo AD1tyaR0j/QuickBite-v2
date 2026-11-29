@@ -2,11 +2,15 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useApp } from '../store/AppContext.jsx';
 import { motion, AnimatePresence } from 'framer-motion';
+import { kitchenAlertsEnabled, setKitchenAlertsEnabled, playChime } from '../store/kitchenAlerts.js';
 
 export default function VendorProfile() {
   const { shopId } = useParams();
   const navigate = useNavigate();
   const { darkMode, toggleDarkMode, logout, fetchApi, addToast } = useApp();
+  const [alertsOn, setAlertsOn] = useState(kitchenAlertsEnabled);
+  const [showHours, setShowHours] = useState(false);
+  const [togglingOpen, setTogglingOpen] = useState(false);
   
   const [shop, setShop] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -111,10 +115,33 @@ export default function VendorProfile() {
     navigate('/login');
   };
 
+  const toggleAlerts = () => {
+    const next = !alertsOn;
+    setAlertsOn(next);
+    setKitchenAlertsEnabled(next);
+    if (next) playChime();
+    addToast('Kitchen Alerts', next ? 'You\'ll hear a chime for every new order.' : 'New-order sounds and notifications are off.', 'info');
+  };
+
+  // Open / close the shop instantly (customers see it right away)
+  const setShopOpen = async (isOpen) => {
+    setTogglingOpen(true);
+    try {
+      const res = await fetchApi(`/api/shops/${shopId}`, { method: 'PUT', body: JSON.stringify({ isOpen }) });
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error);
+      setShop(json.data);
+      addToast(isOpen ? 'Shop Opened' : 'Shop Closed', isOpen ? 'Customers can order again.' : 'New orders are paused.', isOpen ? 'success' : 'info');
+    } catch (e) {
+      addToast('Error', e.message || 'Could not update shop status.', 'error');
+    } finally {
+      setTogglingOpen(false);
+    }
+  };
+
   const appSettings = [
-    { label: 'Operating Hours', icon: 'schedule', sub: 'Mon - Fri, 08:00 - 20:00' },
-    { label: 'Help Center', icon: 'help' },
-    { label: 'Contact Support', icon: 'mail' },
+    { label: 'Open / Close Shop', icon: 'schedule', sub: shop?.isOpen ? 'Open now · accepting orders' : 'Closed · orders paused', onClick: () => setShowHours(true) },
+    { label: 'Help Center', icon: 'help', sub: 'How QuickBite and wait times work', onClick: () => navigate('/about') },
   ];
 
   return (
@@ -236,7 +263,7 @@ export default function VendorProfile() {
                     </div>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" defaultChecked className="sr-only peer" />
+                    <input id="kitchen-alerts-toggle" type="checkbox" checked={alertsOn} onChange={toggleAlerts} className="sr-only peer" />
                     <div className="w-11 h-6 bg-slate-200 dark:bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary" />
                   </label>
                 </div>
@@ -245,6 +272,10 @@ export default function VendorProfile() {
                 {appSettings.map((s, i) => (
                   <div
                     key={s.label}
+                    role="button"
+                    tabIndex={0}
+                    onClick={s.onClick}
+                    onKeyDown={(e) => { if (e.key === 'Enter') s.onClick(); }}
                     className="p-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors group cursor-pointer border-b border-slate-100 dark:border-slate-800/40"
                   >
                     <div className="flex items-center gap-4">
@@ -317,6 +348,40 @@ export default function VendorProfile() {
 
       {/* EDIT PROFILE MODAL */}
       <AnimatePresence>
+        {showHours && (
+          <div key="shop-status-sheet" className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center">
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              onClick={() => setShowHours(false)} className="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" />
+            <motion.div
+              initial={{ y: 80, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 80, opacity: 0 }}
+              transition={{ type: 'spring', stiffness: 300, damping: 28 }}
+              className="relative w-full max-w-md bg-white dark:bg-[#16213E] rounded-t-3xl sm:rounded-3xl p-6 pb-safe shadow-2xl"
+            >
+              <h3 className="font-headline font-black text-lg text-on-surface dark:text-white">Shop Status</h3>
+              <p className="text-xs text-zinc-500 mt-1 mb-5">Closing pauses new orders instantly; orders already in the kitchen are unaffected.</p>
+              <div className="grid grid-cols-2 gap-3">
+                {[true, false].map(open => (
+                  <motion.button
+                    key={String(open)}
+                    whileTap={{ scale: 0.95 }}
+                    disabled={togglingOpen}
+                    onClick={() => setShopOpen(open)}
+                    className={`p-4 rounded-2xl border-2 text-left transition-colors ${
+                      shop?.isOpen === open
+                        ? (open ? 'border-green-500 bg-green-50 dark:bg-green-950/20' : 'border-red-400 bg-red-50 dark:bg-red-950/20')
+                        : 'border-slate-200 dark:border-slate-700'
+                    }`}
+                  >
+                    <span className={`material-symbols-outlined ${open ? 'text-green-600' : 'text-red-500'}`}>{open ? 'storefront' : 'block'}</span>
+                    <p className="font-black text-sm mt-1 text-on-surface dark:text-white">{open ? 'Open' : 'Closed'}</p>
+                    <p className="text-[10px] text-zinc-500">{open ? 'Accepting orders' : 'Orders paused'}</p>
+                  </motion.button>
+                ))}
+              </div>
+              <button onClick={() => setShowHours(false)} className="mt-5 w-full py-3 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold text-sm text-zinc-600 dark:text-zinc-300">Done</button>
+            </motion.div>
+          </div>
+        )}
         {showEditModal && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center px-6">
             <motion.div

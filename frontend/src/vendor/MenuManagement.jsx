@@ -16,7 +16,7 @@ export default function MenuManagement() {
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState(null);
 
-  const emptyForm = { name: '', price: '', prepTime: '', imageUrl: '', isAvailable: true };
+  const emptyForm = { name: '', price: '', prepTime: '', imageUrl: '', isAvailable: true, isFeatured: false };
   const [form, setForm] = useState(emptyForm);
   const [errors, setErrors] = useState({});
 
@@ -59,6 +59,7 @@ export default function MenuManagement() {
       prepTime: String(item.prepTime),
       imageUrl: item.imageUrl || '',
       isAvailable: item.isAvailable,
+      isFeatured: !!item.isFeatured,
     });
     setErrors({});
     setShowModal(true);
@@ -76,21 +77,20 @@ export default function MenuManagement() {
         prepTime: parseInt(form.prepTime),
         imageUrl: form.imageUrl || undefined,
         isAvailable: form.isAvailable,
+        isFeatured: form.isFeatured,
       };
 
-      if (editItem) {
-        await fetchApi(`/api/menu/${editItem.id}`, {
-          method: 'PUT',
-          body: JSON.stringify(payload),
-        });
-        showToast('Item updated!');
-      } else {
-        await fetchApi('/api/menu', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        });
-        showToast('Item added!');
+      const res = await fetchApi(editItem ? `/api/menu/${editItem.id}` : '/api/menu', {
+        method: editItem ? 'PUT' : 'POST',
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      if (!json.success) {
+        // Surface the server's validation message instead of a false "saved"
+        setErrors({ form: json.error || 'Could not save this item.' });
+        return;
       }
+      showToast(editItem ? 'Item updated!' : 'Item added!');
       setShowModal(false);
       await fetchMenu();
     } catch (e) {
@@ -100,10 +100,27 @@ export default function MenuManagement() {
     }
   };
 
+  // One-tap sold-out / restock without opening the edit form
+  const toggleAvailability = async (item) => {
+    const next = !item.isAvailable;
+    setItems(list => list.map(i => (i.id === item.id ? { ...i, isAvailable: next } : i))); // optimistic
+    try {
+      const res = await fetchApi(`/api/menu/${item.id}`, { method: 'PUT', body: JSON.stringify({ isAvailable: next }) });
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error);
+      showToast(next ? `${item.name} is back on the menu` : `${item.name} marked sold out`);
+    } catch (e) {
+      setItems(list => list.map(i => (i.id === item.id ? { ...i, isAvailable: item.isAvailable } : i)));
+      showToast('Could not update availability');
+    }
+  };
+
   const handleDelete = async (item) => {
     try {
-      await fetchApi(`/api/menu/${item.id}`, { method: 'DELETE' });
+      const res = await fetchApi(`/api/menu/${item.id}`, { method: 'DELETE' });
+      const json = await res.json();
       setDeleteConfirm(null);
+      if (!json.success) { showToast(json.error || 'Could not remove item'); return; }
       showToast(`${item.name} removed`);
       await fetchMenu();
     } catch (e) {
@@ -172,10 +189,15 @@ export default function MenuManagement() {
                     <span className="text-primary font-bold text-sm">₹{item.price}</span>
                     <span className="text-on-surface-variant text-[11px]">· {item.prepTime}m prep</span>
                   </div>
-                  <div className="flex items-center gap-2 mt-1">
-                    <span className={`w-2 h-2 rounded-full ${item.isAvailable ? 'bg-green-500' : 'bg-red-400'}`} />
-                    <span className="text-[11px] text-on-surface-variant">{item.isAvailable ? 'Available' : 'Unavailable'}</span>
-                  </div>
+                  <button
+                    id={`availability-${item.id}`}
+                    onClick={() => toggleAvailability(item)}
+                    className={`flex items-center gap-2 mt-1.5 px-2 py-0.5 -ml-2 rounded-full transition-colors active:scale-95 ${item.isAvailable ? 'hover:bg-green-50 dark:hover:bg-green-950/20' : 'bg-red-50 dark:bg-red-950/20'}`}
+                    title="Tap to toggle sold out"
+                  >
+                    <span className={`w-2 h-2 rounded-full ${item.isAvailable ? 'bg-green-500 animate-pulse' : 'bg-red-400'}`} />
+                    <span className="text-[11px] font-semibold text-on-surface-variant">{item.isAvailable ? 'Available · tap to mark sold out' : 'Sold out · tap to restock'}</span>
+                  </button>
                 </div>
                 <div className="flex flex-col gap-2 flex-shrink-0">
                   <button
@@ -277,6 +299,26 @@ export default function MenuManagement() {
                   <div className="w-11 h-6 bg-surface-container-high peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary" />
                 </label>
               </div>
+              {/* Featured Toggle (shown as "Today's Special" to customers) */}
+              <div className="flex items-center justify-between p-4 bg-surface-container-low dark:bg-slate-800 rounded-xl">
+                <div>
+                  <span className="font-medium text-on-surface dark:text-dark-text block">Today's Special</span>
+                  <span className="text-[11px] text-on-surface-variant">Highlight this item at the top of your menu</span>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer">
+                  <input
+                    id="featured-toggle"
+                    type="checkbox"
+                    checked={form.isFeatured}
+                    onChange={e => setForm(p => ({ ...p, isFeatured: e.target.checked }))}
+                    className="sr-only peer"
+                  />
+                  <div className="w-11 h-6 bg-surface-container-high peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary" />
+                </label>
+              </div>
+              {errors.form && (
+                <p className="text-error text-xs font-semibold bg-error/10 rounded-xl px-3 py-2">{errors.form}</p>
+              )}
             </div>
 
             <div className="flex gap-3 mt-6">

@@ -112,6 +112,37 @@ What you can do:
 
 ---
 
+## ✨ QuickBite AI
+
+**For students — the ✨ button** (bottom-right on every customer screen) opens a chat.
+Ask things like *"I have 10 minutes before class"*, *"hungry, budget ₹100"* or
+*"where's my order?"*. The assistant looks up live menus, prices, sold-out items and
+kitchen wait times, then shows **Add to cart** cards you can check out in one tap.
+
+**For vendors — AI Insights** on the Live Kitchen screen turns the shop's sales, queue
+and menu numbers into 3–4 concrete tips (staffing, menu, pricing, operations).
+
+### Turn on the full Claude-powered AI
+
+Set an Anthropic API key on the backend (Render → Environment, or `backend/.env`):
+
+```bash
+ANTHROPIC_API_KEY=sk-ant-...
+```
+
+Without a key both features still work using a built-in rule-based engine (the chat
+header says **Smart suggestions** instead of **Powered by Claude**). The app also falls
+back to it automatically if the AI service is unreachable.
+
+How it works: `backend/ai.js` runs a Claude agent (Anthropic SDK tool runner) with five
+tools — `list_shops`, `search_menu`, `estimate_wait`, `get_my_orders`, `suggest_cart` —
+that read QuickBite's own database, so answers always use live data. It uses
+`claude-opus-5-5` at low effort for snappy replies (override with `AI_MODEL`), with
+server-side refusal fallbacks enabled. AI endpoints are rate limited to 30 requests per
+10 minutes per user to keep costs predictable.
+
+---
+
 ## 📱 Mobile App (Android & iOS)
 
 QuickBite ships as a native app via **Capacitor** (`frontend/android`, `frontend/ios`).
@@ -255,6 +286,9 @@ Place an order as a customer and watch it instantly appear on the vendor dashboa
 | POST | `/api/offline-load` | Log offline/walk-in orders |
 | GET | `/api/offline-load/:shopId` | Active offline loads |
 | GET | `/api/events?token=` | Live order events (SSE) |
+| POST | `/api/ai/chat` | QuickBite AI assistant |
+| GET | `/api/ai/vendor-insights` | AI tips for the vendor's shop |
+| GET | `/api/ai/status` | Whether full AI (`ai`) or built-in (`basic`) mode is active |
 | GET | `/api/ept` | Compute EPT for a single item |
 | POST | `/api/ept-cart` | Compute EPT for a full cart |
 

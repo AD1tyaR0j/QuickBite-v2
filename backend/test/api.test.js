@@ -189,3 +189,35 @@ test('vendor receives a live event when a customer orders', async () => {
   assert.match(text, /"type":"order.created"/);
   assert.match(text, /"shopId":"momo-shakes-corner"/);
 });
+
+test('AI assistant suggests an in-budget cart (basic mode)', async () => {
+  const { status, json } = await api('POST', '/api/ai/chat', {
+    body: { messages: [{ role: 'user', content: 'I want coffee under 80 rupees' }] },
+  });
+  assert.equal(status, 200);
+  assert.ok(json.data.reply.length > 0);
+  const [suggestion] = json.data.suggestions;
+  assert.ok(suggestion, 'expected a cart suggestion');
+  assert.ok(suggestion.total <= 80, `total ${suggestion.total} exceeds budget`);
+  assert.ok(suggestion.items.every(l => l.item.isAvailable !== false));
+});
+
+test('AI assistant reports active orders for logged-in users', async () => {
+  const token = await customerLogin();
+  const { json } = await api('POST', '/api/ai/chat', {
+    token, body: { messages: [{ role: 'user', content: 'where is my order?' }] },
+  });
+  assert.match(json.data.reply, /#[A-Z0-9]{4}/);
+});
+
+test('vendor insights are scoped to the vendor shop', async () => {
+  const vendor = await vendorLogin('kathiroll', 'kathi123');
+  const mine = await api('GET', '/api/ai/vendor-insights', { token: vendor });
+  assert.equal(mine.status, 200);
+  assert.ok(mine.json.data.headline);
+  assert.ok(mine.json.data.insights.length >= 1);
+  const other = await api('GET', '/api/ai/vendor-insights?shopId=doctor-dosa', { token: vendor });
+  assert.equal(other.status, 403);
+  const anon = await api('GET', '/api/ai/vendor-insights');
+  assert.equal(anon.status, 401);
+});

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useApp } from '../store/AppContext.jsx';
 import { motion, AnimatePresence } from 'framer-motion';
+import { ConfettiBurst } from '../ui/motion.jsx';
 
 export default function PaymentScreen() {
   const { shopId, itemId } = useParams();
@@ -389,6 +390,7 @@ export default function PaymentScreen() {
       transition={{ duration: 0.3 }}
       className="flex flex-col items-center justify-center flex-1 w-full min-h-screen bg-slate-50 dark:bg-[#0D0D1A] font-body text-on-background p-0 md:p-4 overflow-y-auto"
     >
+      <ConfettiBurst trigger={paymentStatus === 'success' ? (placedOrder?.id || 'ok') : 0} />
       <motion.div
         initial={{ scale: 0.96, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}

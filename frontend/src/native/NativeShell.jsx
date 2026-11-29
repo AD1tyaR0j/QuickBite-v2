@@ -6,6 +6,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { useApp } from '../store/AppContext.jsx';
 import { useLiveOrders } from '../store/useLiveOrders.js';
 import { IS_NATIVE } from '../config.js';
+import { kitchenAlertsEnabled } from '../store/kitchenAlerts.js';
 
 // Customer-facing copy for each status change worth interrupting someone for
 const CUSTOMER_MESSAGES = {
@@ -82,7 +83,7 @@ export default function NativeShell() {
 
     if (vendorUser && event.type === 'order.created' && event.status === 'Pending') {
       // The live dashboard already shows an in-app toast while visible
-      if (IS_NATIVE && inBackground) {
+      if (IS_NATIVE && inBackground && kitchenAlertsEnabled()) {
         notify({
           title: 'New order 🛎️',
           body: `${event.displayId} — ${event.itemName}`,

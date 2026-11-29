@@ -399,7 +399,7 @@ export default function Dashboard() {
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredAndSortedShops.map(shop => {
+            {filteredAndSortedShops.map((shop, index) => {
               const crowdColors = {
                 Low: 'bg-green-500',
                 Medium: 'bg-orange-500',
@@ -414,6 +414,9 @@ export default function Dashboard() {
               return (
                 <motion.div
                   key={shop.id}
+                  initial={{ opacity: 0, y: 18 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ type: 'spring', stiffness: 300, damping: 26, delay: Math.min(index, 8) * 0.05 }}
                   onClick={() => {
                     try {
                       const recents = JSON.parse(localStorage.getItem('quickbite-recent-shops') || '[]');
